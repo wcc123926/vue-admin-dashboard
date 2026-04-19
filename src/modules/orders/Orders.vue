@@ -117,12 +117,11 @@ function handleStatusGroupChange(group: StatusGroup): void {
   statusFilter.value = null
   
   if (group === StatusGroup.All) {
-    orderStore.setFilters({ status: null, statusGroup: null })
+    orderStore.setFilters({ status: null, statuses: null })
   } else {
     const groupData = StatusGroupMap[group]
     orderStore.setFilters({ 
       status: null, 
-      statusGroup: group,
       statuses: groupData.statuses
     })
   }
