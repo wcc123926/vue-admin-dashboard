@@ -60,20 +60,29 @@ const statusGroups = computed(() => [
   { group: OrderStatusGroup.Completed, ...OrderStatusGroupMap[OrderStatusGroup.Completed] }
 ])
 
-// Count of orders in each status group (calculated from all loaded orders)
+// Count of orders in each status group (calculated from global status counts, not filtered)
 const statusGroupCounts = computed(() => {
   const counts: Record<OrderStatusGroup, number> = {
-    [OrderStatusGroup.All]: orderStore.pagination.total,
+    [OrderStatusGroup.All]: 0,
     [OrderStatusGroup.Pending]: 0,
     [OrderStatusGroup.InProgress]: 0,
     [OrderStatusGroup.Completed]: 0
   }
   
-  // Count from ordersByStatus in store
-  const grouped = orderStore.ordersByStatus
-  counts[OrderStatusGroup.Pending] = grouped[OrderStatus.Pending].length
-  counts[OrderStatusGroup.InProgress] = grouped[OrderStatus.Approved].length + grouped[OrderStatus.Shipped].length
-  counts[OrderStatusGroup.Completed] = grouped[OrderStatus.Delivered].length + grouped[OrderStatus.Cancelled].length
+  // Use global status counts from store (not filtered)
+  const globalCounts = orderStore.statusCounts
+  if (globalCounts) {
+    counts[OrderStatusGroup.Pending] = globalCounts[OrderStatus.Pending]
+    counts[OrderStatusGroup.InProgress] = globalCounts[OrderStatus.Approved] + globalCounts[OrderStatus.Shipped]
+    counts[OrderStatusGroup.Completed] = globalCounts[OrderStatus.Delivered] + globalCounts[OrderStatus.Cancelled]
+    counts[OrderStatusGroup.All] = 
+      counts[OrderStatusGroup.Pending] + 
+      counts[OrderStatusGroup.InProgress] + 
+      counts[OrderStatusGroup.Completed]
+  } else {
+    // Fallback to pagination total
+    counts[OrderStatusGroup.All] = orderStore.pagination.total
+  }
   
   return counts
 })
@@ -166,12 +175,17 @@ function handleStatusGroupChange(group: OrderStatusGroup): void {
     statusFilter.value = null
     orderStore.setFilters({ status: null })
   } else {
-    // For now, we'll just set the filter to the first status in the group
-    // In a real app, the backend would support filtering by multiple statuses
+    // Set the filter to all statuses in the group (supports multiple statuses)
     const statuses = StatusGroupMappings[group]
     if (statuses.length > 0) {
-      statusFilter.value = statuses[0]
-      orderStore.setFilters({ status: statusFilter.value })
+      // For group filters, use array of statuses
+      if (statuses.length > 1) {
+        statusFilter.value = statuses[0] // UI shows first status as indicator
+        orderStore.setFilters({ status: statuses }) // Filter uses all statuses in group
+      } else {
+        statusFilter.value = statuses[0]
+        orderStore.setFilters({ status: statusFilter.value })
+      }
     }
   }
   orderStore.fetchOrders(1)
@@ -204,6 +218,7 @@ watch(() => orderStore.currentOrder, (order) => {
 
 // Fetch orders on mount
 onMounted(() => {
+  orderStore.fetchStatusCounts()
   orderStore.fetchOrders()
 })
 </script>

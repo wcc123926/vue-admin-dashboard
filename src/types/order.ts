@@ -37,7 +37,7 @@ export interface Address {
 }
 
 export interface OrderFilters {
-  status?: OrderStatus | null
+  status?: OrderStatus | OrderStatus[] | null
   search?: string
   dateFrom?: string
   dateTo?: string
