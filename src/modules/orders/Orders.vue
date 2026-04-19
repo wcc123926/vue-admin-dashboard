@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useOrderStore } from '@/stores'
 import { PageHeader, BaseTable, StatusBadge, BaseButton, BaseInput, BaseSelect } from '@/components/common'
 import OrderDetailDialog from './OrderDetailDialog.vue'
-import { OrderStatus, OrderStatusMap, getStatusSelectOptions } from '@/enums/order-status.enum'
+import { OrderStatus, OrderStatusMap, getStatusSelectOptions, StatusGroup, StatusGroupMap, getStatusGroup } from '@/enums/order-status.enum'
 import type { Order, TableColumn, SelectOption } from '@/types'
 
 const { t } = useI18n()
@@ -15,6 +15,7 @@ const showDetailDialog = ref(false)
 const selectedOrder = ref<Order | null>(null)
 const searchQuery = ref('')
 const statusFilter = ref<OrderStatus | null>(null)
+const statusGroupFilter = ref<StatusGroup>(StatusGroup.All)
 
 // Table columns with sortable configuration
 const columns = computed<TableColumn<Order>[]>(() => [
@@ -109,11 +110,32 @@ function handleStatusChange(status: string | number | null): void {
 }
 
 /**
+ * Handle status group change for quick filtering
+ */
+function handleStatusGroupChange(group: StatusGroup): void {
+  statusGroupFilter.value = group
+  statusFilter.value = null
+  
+  if (group === StatusGroup.All) {
+    orderStore.setFilters({ status: null, statusGroup: null })
+  } else {
+    const groupData = StatusGroupMap[group]
+    orderStore.setFilters({ 
+      status: null, 
+      statusGroup: group,
+      statuses: groupData.statuses
+    })
+  }
+  orderStore.fetchOrders(1)
+}
+
+/**
  * Clear all filters
  */
 function clearFilters(): void {
   searchQuery.value = ''
   statusFilter.value = null
+  statusGroupFilter.value = StatusGroup.All
   orderStore.clearFilters()
   orderStore.fetchOrders(1)
 }
@@ -162,6 +184,19 @@ onMounted(() => {
         </BaseButton>
       </template>
     </PageHeader>
+
+    <!-- Quick Status Tabs -->
+    <div class="status-tabs">
+      <button
+        v-for="(group, key) in StatusGroupMap"
+        :key="key"
+        class="status-tab"
+        :class="{ active: statusGroupFilter === key }"
+        @click="handleStatusGroupChange(key as StatusGroup)"
+      >
+        {{ group.label }}
+      </button>
+    </div>
 
     <!-- Filters Bar -->
     <div class="filters-bar">
@@ -227,11 +262,17 @@ onMounted(() => {
         @sort="handleSort"
       >
         <template #cell-status="{ row }">
-          <StatusBadge
-            :status="getStatusLabel((row as Order).status)"
-            :variant="getStatusVariant((row as Order).status)"
-            dot
-          />
+          <div 
+            class="status-cell" 
+            :class="`status-group-${getStatusGroup((row as Order).status).toLowerCase().replace('_group', '')}`"
+          >
+            <StatusBadge
+              :status="getStatusLabel((row as Order).status)"
+              :variant="getStatusVariant((row as Order).status)"
+              :size="getStatusGroup((row as Order).status) === StatusGroup.Pending ? 'lg' : 'md'"
+              dot
+            />
+          </div>
         </template>
       </BaseTable>
     </div>
@@ -254,6 +295,37 @@ onMounted(() => {
 <style scoped>
 .orders-page {
   max-width: 1400px;
+}
+
+/* Status Tabs */
+.status-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.status-tab {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-color, #e5e7eb);
+  background: white;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.status-tab:hover {
+  border-color: var(--primary-color, #3b82f6);
+  color: var(--primary-color, #3b82f6);
+}
+
+.status-tab.active {
+  background: var(--primary-color, #3b82f6);
+  border-color: var(--primary-color, #3b82f6);
+  color: white;
 }
 
 .filters-bar {
@@ -300,6 +372,43 @@ onMounted(() => {
   background: white;
   border-radius: 12px;
   overflow: hidden;
+}
+
+/* Status Group Styles */
+.status-cell {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Pending - 待处理：更醒目 */
+.status-group-pending :deep(.status-badge) {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3);
+  animation: pulse-soft 2s infinite;
+}
+
+@keyframes pulse-soft {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.15);
+  }
+}
+
+/* In Progress - 进行中 */
+.status-group-in_progress :deep(.status-badge) {
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.2);
+}
+
+/* Completed - 已完成 */
+.status-group-completed :deep(.status-badge) {
+  opacity: 0.9;
+}
+
+/* Cancelled - 已取消 */
+.status-group-cancelled :deep(.status-badge) {
+  text-decoration: line-through;
+  opacity: 0.7;
 }
 
 .error-message {

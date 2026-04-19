@@ -74,3 +74,37 @@ export function getStatusSelectOptions(): { value: OrderStatus; label: string }[
     label: OrderStatusMap[status].label
   }))
 }
+
+/**
+ * Status groups for quick filtering
+ */
+export enum StatusGroup {
+  All = 'ALL',
+  Pending = 'PENDING_GROUP',
+  InProgress = 'IN_PROGRESS_GROUP',
+  Completed = 'COMPLETED_GROUP',
+  Cancelled = 'CANCELLED_GROUP'
+}
+
+/**
+ * Map status groups to their corresponding statuses
+ */
+export const StatusGroupMap: Record<StatusGroup, { label: string; statuses: OrderStatus[] }> = {
+  [StatusGroup.All]: { label: '全部', statuses: [] },
+  [StatusGroup.Pending]: { label: '待处理', statuses: [OrderStatus.Pending] },
+  [StatusGroup.InProgress]: { label: '进行中', statuses: [OrderStatus.Approved, OrderStatus.Shipped] },
+  [StatusGroup.Completed]: { label: '已完成', statuses: [OrderStatus.Delivered] },
+  [StatusGroup.Cancelled]: { label: '已取消', statuses: [OrderStatus.Cancelled] }
+}
+
+/**
+ * Get status group for a given status
+ */
+export function getStatusGroup(status: OrderStatus): StatusGroup {
+  for (const [group, { statuses }] of Object.entries(StatusGroupMap)) {
+    if (statuses.includes(status)) {
+      return group as StatusGroup
+    }
+  }
+  return StatusGroup.All
+}
