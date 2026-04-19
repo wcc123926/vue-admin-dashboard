@@ -123,18 +123,18 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
   <BaseModal
     v-model="isOpen"
     :title="order ? `${t('orders.orderDetails')} - ${order.orderNumber}` : t('orders.orderDetails')"
-    size="lg"
+    size="xl"
     @close="emit('close')"
   >
     <div v-if="order" class="order-detail">
-      <!-- ==================== 当前状态 ==================== -->
-      <div class="section-card status-section-card">
+      <!-- Current Status Section - Most prominent -->
+      <div class="section status-section-card">
         <h3 class="section-title">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M9 4.5V9L12 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M9 6V9L11 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          当前状态
+          {{ t('orders.status') }}
         </h3>
         
         <!-- Status Timeline -->
@@ -164,66 +164,89 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
           <span>This order has been cancelled</span>
         </div>
 
-        <!-- Status Info -->
-        <div class="status-info-row">
-          <div class="status-display">
-            <label class="field-label">状态</label>
-            <div class="status-control">
-              <StatusBadge
-                :status="getStatusLabel(order.status)"
-                :variant="getStatusVariant(order.status)"
-                size="lg"
-                dot
-              />
-              <BaseSelect
-                v-if="availableStatusOptions.length > 1"
-                :model-value="order.status"
-                :options="availableStatusOptions"
-                @update:model-value="handleStatusChange"
-              />
-            </div>
+        <!-- Status Control -->
+        <div class="status-control-row">
+          <div class="current-status">
+            <StatusBadge
+              :status="getStatusLabel(order.status)"
+              :variant="getStatusVariant(order.status)"
+              size="lg"
+              dot
+            />
           </div>
-          <div class="dates-display">
-            <div class="date-item">
-              <span class="date-label">创建时间:</span>
-              <span class="date-value">{{ formatDate(order.createdAt) }}</span>
-            </div>
-            <div class="date-item">
-              <span class="date-label">更新时间:</span>
-              <span class="date-value">{{ formatDate(order.updatedAt) }}</span>
-            </div>
+          <BaseSelect
+            v-if="availableStatusOptions.length > 1"
+            :model-value="order.status"
+            :options="availableStatusOptions"
+            placeholder="Change status..."
+            @update:model-value="handleStatusChange"
+          />
+        </div>
+
+        <!-- Dates -->
+        <div class="dates-row">
+          <div class="date-item">
+            <span class="date-label">{{ t('common.created') }}:</span>
+            <span class="date-value">{{ formatDate(order.createdAt) }}</span>
+          </div>
+          <div class="date-item">
+            <span class="date-label">{{ t('common.updated') }}:</span>
+            <span class="date-value">{{ formatDate(order.updatedAt) }}</span>
           </div>
         </div>
       </div>
 
-      <!-- ==================== 客户信息 ==================== -->
-      <div class="section-card">
-        <h3 class="section-title">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <circle cx="9" cy="5" r="3" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M3 16C3 12.134 5.686 9 9 9C12.314 9 15 12.134 15 16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-          客户信息
-        </h3>
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="info-label">客户姓名</span>
-            <span class="info-value">{{ order.customerName }}</span>
+      <!-- Two-column layout for Customer & Shipping -->
+      <div class="two-column-grid">
+        <!-- Customer Section -->
+        <div class="section">
+          <h3 class="section-title">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <circle cx="9" cy="5" r="3" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M3 16C3 12.134 5.686 9 9 9C12.314 9 15 12.134 15 16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            {{ t('orders.customerInfo') }}
+          </h3>
+          <div class="info-list">
+            <div class="info-item">
+              <span class="info-label">{{ t('customers.name') }}</span>
+              <span class="info-value">{{ order.customerName }}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">{{ t('customers.email') }}</span>
+              <span class="info-value">{{ order.customerEmail }}</span>
+            </div>
+            <div class="info-item" v-if="order.paymentMethod">
+              <span class="info-label">Payment Method</span>
+              <span class="info-value">{{ order.paymentMethod }}</span>
+            </div>
           </div>
-          <div class="info-item">
-            <span class="info-label">电子邮箱</span>
-            <span class="info-value">{{ order.customerEmail }}</span>
+        </div>
+
+        <!-- Shipping Section -->
+        <div class="section">
+          <h3 class="section-title">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M9 9.5C10.1046 9.5 11 8.60457 11 7.5C11 6.39543 10.1046 5.5 9 5.5C7.89543 5.5 7 6.39543 7 7.5C7 8.60457 7.89543 9.5 9 9.5Z" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M9 16C9 16 15 11.5 15 7.5C15 4.18629 12.3137 1.5 9 1.5C5.68629 1.5 3 4.18629 3 7.5C3 11.5 9 16 9 16Z" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            {{ t('orders.shippingAddress') }}
+          </h3>
+          <div class="address">
+            <p>{{ order.shippingAddress.street }}</p>
+            <p>{{ order.shippingAddress.city }}, {{ order.shippingAddress.state }} {{ order.shippingAddress.postalCode }}</p>
+            <p>{{ order.shippingAddress.country }}</p>
           </div>
         </div>
       </div>
 
-      <!-- ==================== 商品信息 ==================== -->
-      <div class="section-card">
+      <!-- Items Section -->
+      <div class="section">
         <h3 class="section-title">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
             <path d="M3 5H15M3 9H15M3 13H15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
-          商品信息 <span class="item-count">({{ order.items.length }} 件)</span>
+          {{ t('orders.items') }} ({{ order.items.length }})
         </h3>
         <table class="items-table">
           <thead>
@@ -248,67 +271,39 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
         </table>
       </div>
 
-      <!-- ==================== 配送信息 ==================== -->
-      <div class="section-card">
-        <h3 class="section-title">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M9 9.5C10.1046 9.5 11 8.60457 11 7.5C11 6.39543 10.1046 5.5 9 5.5C7.89543 5.5 7 6.39543 7 7.5C7 8.60457 7.89543 9.5 9 9.5Z" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M9 16C9 16 15 11.5 15 7.5C15 4.18629 12.3137 1.5 9 1.5C5.68629 1.5 3 4.18629 3 7.5C3 11.5 9 16 9 16Z" stroke="currentColor" stroke-width="1.5"/>
-          </svg>
-          配送信息
-        </h3>
-        <div class="two-column-grid">
-          <div class="address-section">
-            <label class="field-label">配送地址</label>
-            <div class="address">
-              <p>{{ order.shippingAddress.street }}</p>
-              <p>{{ order.shippingAddress.city }}, {{ order.shippingAddress.state }} {{ order.shippingAddress.postalCode }}</p>
-              <p>{{ order.shippingAddress.country }}</p>
-            </div>
-          </div>
-          <div class="payment-section">
-            <label class="field-label">支付方式</label>
-            <div class="payment-method">
-              {{ order.paymentMethod }}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ==================== 金额信息 ==================== -->
-      <div class="section-card amount-card">
+      <!-- Amount Section -->
+      <div class="section amount-section">
         <h3 class="section-title">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
             <rect x="2" y="4" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/>
             <path d="M2 8H16" stroke="currentColor" stroke-width="1.5"/>
           </svg>
-          金额信息
+          Order Summary
         </h3>
-        <div class="amount-summary">
+        <div class="order-summary">
           <div class="summary-row">
-            <span class="summary-label">商品小计</span>
-            <span class="summary-value">{{ formatCurrency(order.subtotal) }}</span>
+            <span>{{ t('orders.subtotal') }}</span>
+            <span>{{ formatCurrency(order.subtotal) }}</span>
           </div>
           <div class="summary-row">
-            <span class="summary-label">税费 (10%)</span>
-            <span class="summary-value">{{ formatCurrency(order.tax) }}</span>
+            <span>{{ t('orders.tax') }} (10%)</span>
+            <span>{{ formatCurrency(order.tax) }}</span>
           </div>
-          <div class="summary-divider"></div>
-          <div class="summary-row total-row">
-            <span class="summary-label">订单总计</span>
-            <span class="summary-value total-value">{{ formatCurrency(order.total) }}</span>
+          <div class="summary-row total">
+            <span>{{ t('orders.total') }}</span>
+            <span>{{ formatCurrency(order.total) }}</span>
           </div>
         </div>
       </div>
 
-      <!-- ==================== 备注 ==================== -->
-      <div v-if="order.notes" class="section-card">
+      <!-- Notes Section -->
+      <div v-if="order.notes" class="section">
         <h3 class="section-title">
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
             <path d="M14 2H4C3.44772 2 3 2.44772 3 3V15C3 15.5523 3.44772 16 4 16H14C14.5523 16 15 15.5523 15 15V3C15 2.44772 14.5523 2 14 2Z" stroke="currentColor" stroke-width="1.5"/>
             <path d="M6 6H12M6 9H12M6 12H9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
-          备注
+          {{ t('orders.notes') }}
         </h3>
         <p class="notes-text">{{ order.notes }}</p>
       </div>
@@ -342,110 +337,45 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
   gap: 1.25rem;
 }
 
-/* ==================== Section Cards ==================== */
-.section-card {
-  background: white;
-  border: 1px solid var(--border-color, #e5e7eb);
-  border-radius: 12px;
-  padding: 1.25rem;
-  transition: box-shadow 0.2s ease;
-}
-
-.section-card:hover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+/* Section styling */
+.section {
+  background: var(--bg-secondary, #f9fafb);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
 }
 
 .section-title {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary, #1f2937);
   margin: 0 0 1rem 0;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border-color, #f3f4f6);
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
 }
 
 .section-title svg {
-  color: var(--primary-color, #3b82f6);
-}
-
-.item-count {
-  font-size: 0.8125rem;
-  font-weight: 500;
   color: var(--text-secondary, #6b7280);
-  margin-left: 0.25rem;
 }
 
-/* ==================== Status Section ==================== */
+/* Status Section Card - More prominent */
 .status-section-card {
-  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
-  border-color: var(--primary-color, #3b82f6);
-  border-width: 2px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid var(--border-color, #e2e8f0);
 }
 
-.status-info-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-color, #e5e7eb);
-}
-
-.status-display {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.dates-display {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  text-align: right;
-}
-
-.field-label {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--text-secondary, #6b7280);
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
-}
-
-.status-control {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.date-item {
-  font-size: 0.8125rem;
-}
-
-.date-label {
-  color: var(--text-secondary, #6b7280);
-  margin-right: 0.25rem;
-}
-
-.date-value {
-  color: var(--text-primary, #1f2937);
-  font-weight: 500;
-}
-
-/* ==================== Status Timeline ==================== */
+/* Status Timeline */
 .status-timeline {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 1rem;
-  background: linear-gradient(to right, #f0fdf4, #ecfdf5, #f0f9ff, #eff6ff);
+  background: white;
   border-radius: 8px;
   position: relative;
+  margin-bottom: 1rem;
 }
 
 .status-timeline::before {
@@ -507,7 +437,7 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
   color: #1f2937;
 }
 
-/* ==================== Cancelled Banner ==================== */
+/* Cancelled Banner */
 .cancelled-banner {
   display: flex;
   align-items: center;
@@ -518,41 +448,54 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
   border-radius: 8px;
   color: #dc2626;
   font-weight: 500;
+  margin-bottom: 1rem;
 }
 
-/* ==================== Info Grid ==================== */
-.info-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-}
-
-.info-item {
+/* Status Control Row */
+.status-control-row {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.75rem;
-  background: var(--bg-secondary, #f9fafb);
-  border-radius: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
 }
 
-.info-label {
-  font-size: 0.75rem;
+.current-status {
+  display: flex;
+  align-items: center;
+}
+
+/* Dates Row */
+.dates-row {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border-color, #e5e7eb);
+}
+
+.date-item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.date-label {
   color: var(--text-secondary, #6b7280);
   font-weight: 500;
 }
 
-.info-value {
-  font-size: 0.875rem;
+.date-value {
   color: var(--text-primary, #1f2937);
-  font-weight: 500;
 }
 
-/* ==================== Two Column Grid ==================== */
+/* Two Column Grid */
 .two-column-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 1.5rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
 }
 
 @media (max-width: 768px) {
@@ -561,36 +504,42 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
   }
 }
 
-.address-section,
-.payment-section {
+/* Info List */
+.info-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
+.info-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  padding: 0.25rem 0;
+}
+
+.info-label {
+  color: var(--text-secondary, #6b7280);
+}
+
+.info-value {
+  color: var(--text-primary, #1f2937);
+  font-weight: 500;
+  text-align: right;
+}
+
+/* Address */
 .address {
   font-size: 0.875rem;
   color: var(--text-primary, #1f2937);
   line-height: 1.6;
-  padding: 0.75rem;
-  background: var(--bg-secondary, #f9fafb);
-  border-radius: 8px;
 }
 
 .address p {
   margin: 0;
 }
 
-.payment-method {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-primary, #1f2937);
-  padding: 0.75rem;
-  background: var(--bg-secondary, #f9fafb);
-  border-radius: 8px;
-}
-
-/* ==================== Items Table ==================== */
+/* Items Table */
 .items-table {
   width: 100%;
   border-collapse: collapse;
@@ -603,7 +552,6 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
   color: var(--text-secondary, #6b7280);
   font-weight: 500;
   border-bottom: 1px solid var(--border-color, #e5e7eb);
-  background: var(--bg-secondary, #f9fafb);
 }
 
 .items-table td {
@@ -615,10 +563,6 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
 
 .items-table tbody tr:last-child td {
   border-bottom: none;
-}
-
-.items-table tbody tr:hover {
-  background: var(--bg-secondary, #f9fafb);
 }
 
 .product-name {
@@ -637,79 +581,47 @@ function getStatusTimeline(status: OrderStatus): { label: string; completed: boo
 .text-right { text-align: right; }
 .font-medium { font-weight: 500; }
 
-/* ==================== Amount Summary ==================== */
-.amount-card {
-  background: linear-gradient(135deg, #f8fafc 0%, #fefce8 100%);
-  border-color: #fbbf24;
+/* Amount Section */
+.amount-section {
+  background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+  border: 1px solid #d1fae5;
 }
 
-.amount-summary {
-  max-width: 320px;
+/* Order Summary */
+.order-summary {
+  max-width: 400px;
   margin-left: auto;
+  background: white;
+  border-radius: 8px;
+  padding: 1rem;
 }
 
 .summary-row {
   display: flex;
   justify-content: space-between;
-  padding: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
   color: var(--text-secondary, #6b7280);
 }
 
-.summary-label {
-  font-weight: 500;
-}
-
-.summary-value {
-  font-weight: 500;
+.summary-row.total {
+  font-size: 1.125rem;
+  font-weight: 700;
   color: var(--text-primary, #1f2937);
-}
-
-.summary-divider {
-  height: 1px;
-  background: var(--border-color, #e5e7eb);
-  margin: 0.5rem 0;
-}
-
-.total-row {
+  margin-top: 0.5rem;
   padding-top: 0.75rem;
   border-top: 2px solid var(--border-color, #e5e7eb);
-  margin-top: 0.5rem;
 }
 
-.total-row .summary-label {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary, #1f2937);
-}
-
-.total-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--primary-color, #3b82f6);
-}
-
-/* ==================== Notes ==================== */
 .notes-text {
   font-size: 0.875rem;
   color: var(--text-primary, #1f2937);
   margin: 0;
   line-height: 1.6;
   white-space: pre-wrap;
+  background: white;
   padding: 0.75rem;
-  background: var(--bg-secondary, #f9fafb);
-  border-radius: 8px;
-  border-left: 3px solid var(--primary-color, #3b82f6);
-}
-
-/* ==================== Responsive ==================== */
-@media (max-width: 768px) {
-  .status-info-row {
-    flex-direction: column;
-  }
-  
-  .dates-display {
-    text-align: left;
-  }
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #e5e7eb);
 }
 </style>

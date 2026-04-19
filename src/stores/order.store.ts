@@ -216,7 +216,7 @@ export const useOrderStore = defineStore('order', () => {
    * Clear all filters
    */
   function clearFilters(): void {
-    filters.value = { status: null, statuses: null, search: '', dateFrom: undefined, dateTo: undefined }
+    filters.value = { status: null, search: '', dateFrom: undefined, dateTo: undefined }
   }
 
   /**
@@ -256,7 +256,7 @@ export const useOrderStore = defineStore('order', () => {
     currentOrder.value = null
     stats.value = null
     pagination.value = { page: 1, pageSize: 10, total: 0, totalPages: 0 }
-    filters.value = { status: null, statuses: null, search: '' }
+    filters.value = { status: null, search: '' }
     sorting.value = { field: null, direction: 'desc' }
     isLoading.value = false
     error.value = null

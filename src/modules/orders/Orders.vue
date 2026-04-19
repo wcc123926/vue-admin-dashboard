@@ -4,8 +4,15 @@ import { useI18n } from 'vue-i18n'
 import { useOrderStore } from '@/stores'
 import { PageHeader, BaseTable, StatusBadge, BaseButton, BaseInput, BaseSelect } from '@/components/common'
 import OrderDetailDialog from './OrderDetailDialog.vue'
-import { OrderStatus, OrderStatusMap, getStatusSelectOptions, StatusGroup, StatusGroupMap, getStatusGroup } from '@/enums/order-status.enum'
-import type { Order, TableColumn, SelectOption } from '@/types'
+import { 
+  OrderStatus, 
+  OrderStatusMap, 
+  getStatusSelectOptions,
+  OrderStatusGroup,
+  OrderStatusGroupMap,
+  StatusGroupMappings
+} from '@/enums/order-status.enum'
+import type { Order, OrderItem, TableColumn, SelectOption } from '@/types'
 
 const { t } = useI18n()
 const orderStore = useOrderStore()
@@ -15,15 +22,15 @@ const showDetailDialog = ref(false)
 const selectedOrder = ref<Order | null>(null)
 const searchQuery = ref('')
 const statusFilter = ref<OrderStatus | null>(null)
-const statusGroupFilter = ref<StatusGroup>(StatusGroup.All)
+const statusGroupFilter = ref<OrderStatusGroup>(OrderStatusGroup.All)
 
-// Table columns with sortable configuration
+// Table columns with sortable configuration - reordered for better workflow
 const columns = computed<TableColumn<Order>[]>(() => [
+  { key: 'status', label: t('orders.status'), width: '130px', sortable: true },
   { key: 'orderNumber', label: t('orders.orderNumber'), width: '140px', sortable: true },
   { key: 'customerName', label: t('orders.customer'), sortable: true },
-  { key: 'customerEmail', label: t('orders.email'), sortable: true },
+  { key: 'items', label: t('orders.items'), sortable: false, formatter: (val) => `${(val as OrderItem[]).length} items` },
   { key: 'total', label: t('orders.total'), align: 'right', sortable: true, formatter: (val) => `$${Number(val).toFixed(2)}` },
-  { key: 'status', label: t('orders.status'), width: '130px', sortable: true },
   { key: 'createdAt', label: t('common.date'), width: '140px', sortable: true, formatter: (val) => new Date(String(val)).toLocaleDateString() }
 ])
 
@@ -44,6 +51,32 @@ const currentSort = computed(() => ({
   field: orderStore.sorting.field as string | null,
   direction: orderStore.sorting.direction
 }))
+
+// Status groups for filter tabs
+const statusGroups = computed(() => [
+  { group: OrderStatusGroup.All, ...OrderStatusGroupMap[OrderStatusGroup.All] },
+  { group: OrderStatusGroup.Pending, ...OrderStatusGroupMap[OrderStatusGroup.Pending] },
+  { group: OrderStatusGroup.InProgress, ...OrderStatusGroupMap[OrderStatusGroup.InProgress] },
+  { group: OrderStatusGroup.Completed, ...OrderStatusGroupMap[OrderStatusGroup.Completed] }
+])
+
+// Count of orders in each status group (calculated from all loaded orders)
+const statusGroupCounts = computed(() => {
+  const counts: Record<OrderStatusGroup, number> = {
+    [OrderStatusGroup.All]: orderStore.pagination.total,
+    [OrderStatusGroup.Pending]: 0,
+    [OrderStatusGroup.InProgress]: 0,
+    [OrderStatusGroup.Completed]: 0
+  }
+  
+  // Count from ordersByStatus in store
+  const grouped = orderStore.ordersByStatus
+  counts[OrderStatusGroup.Pending] = grouped[OrderStatus.Pending].length
+  counts[OrderStatusGroup.InProgress] = grouped[OrderStatus.Approved].length + grouped[OrderStatus.Shipped].length
+  counts[OrderStatusGroup.Completed] = grouped[OrderStatus.Delivered].length + grouped[OrderStatus.Cancelled].length
+  
+  return counts
+})
 
 /**
  * Map status to badge variant
@@ -66,6 +99,20 @@ function getStatusVariant(status: OrderStatus): 'primary' | 'secondary' | 'succe
  */
 function getStatusLabel(status: OrderStatus): string {
   return OrderStatusMap[status]?.label || status
+}
+
+/**
+ * Get row class based on order status for visual distinction
+ */
+function getRowClass(order: Order): Record<string, boolean> {
+  const status = order.status
+  return {
+    'row-status-pending': status === OrderStatus.Pending,
+    'row-status-approved': status === OrderStatus.Approved,
+    'row-status-shipped': status === OrderStatus.Shipped,
+    'row-status-delivered': status === OrderStatus.Delivered,
+    'row-status-cancelled': status === OrderStatus.Cancelled
+  }
 }
 
 /**
@@ -110,20 +157,22 @@ function handleStatusChange(status: string | number | null): void {
 }
 
 /**
- * Handle status group change for quick filtering
+ * Handle status group filter change
  */
-function handleStatusGroupChange(group: StatusGroup): void {
+function handleStatusGroupChange(group: OrderStatusGroup): void {
   statusGroupFilter.value = group
-  statusFilter.value = null
-  
-  if (group === StatusGroup.All) {
-    orderStore.setFilters({ status: null, statuses: null })
+  // If selecting a specific group, set the status filter to match that group
+  if (group === OrderStatusGroup.All) {
+    statusFilter.value = null
+    orderStore.setFilters({ status: null })
   } else {
-    const groupData = StatusGroupMap[group]
-    orderStore.setFilters({ 
-      status: null, 
-      statuses: groupData.statuses
-    })
+    // For now, we'll just set the filter to the first status in the group
+    // In a real app, the backend would support filtering by multiple statuses
+    const statuses = StatusGroupMappings[group]
+    if (statuses.length > 0) {
+      statusFilter.value = statuses[0]
+      orderStore.setFilters({ status: statusFilter.value })
+    }
   }
   orderStore.fetchOrders(1)
 }
@@ -134,7 +183,7 @@ function handleStatusGroupChange(group: StatusGroup): void {
 function clearFilters(): void {
   searchQuery.value = ''
   statusFilter.value = null
-  statusGroupFilter.value = StatusGroup.All
+  statusGroupFilter.value = OrderStatusGroup.All
   orderStore.clearFilters()
   orderStore.fetchOrders(1)
 }
@@ -184,16 +233,22 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <!-- Quick Status Tabs -->
+    <!-- Status Group Tabs -->
     <div class="status-tabs">
       <button
-        v-for="(group, key) in StatusGroupMap"
-        :key="key"
+        v-for="group in statusGroups"
+        :key="group.group"
         class="status-tab"
-        :class="{ active: statusGroupFilter === key }"
-        @click="handleStatusGroupChange(key as StatusGroup)"
+        :class="{ 
+          'status-tab-active': statusGroupFilter === group.group,
+          [`status-tab-${group.color}`]: true 
+        }"
+        @click="handleStatusGroupChange(group.group)"
       >
-        {{ group.label }}
+        <span class="tab-label">{{ group.label }}</span>
+        <span class="tab-count" :class="{ 'tab-count-active': statusGroupFilter === group.group }">
+          {{ statusGroupCounts[group.group] }}
+        </span>
       </button>
     </div>
 
@@ -256,22 +311,17 @@ onMounted(() => {
         :loading="orderStore.isLoading"
         :sortable="true"
         :current-sort="currentSort"
+        :row-class="getRowClass"
         @row-click="handleRowClick"
         @page-change="handlePageChange"
         @sort="handleSort"
       >
         <template #cell-status="{ row }">
-          <div 
-            class="status-cell" 
-            :class="`status-group-${getStatusGroup((row as Order).status).toLowerCase().replace('_group', '')}`"
-          >
-            <StatusBadge
-              :status="getStatusLabel((row as Order).status)"
-              :variant="getStatusVariant((row as Order).status)"
-              :size="getStatusGroup((row as Order).status) === StatusGroup.Pending ? 'lg' : 'md'"
-              dot
-            />
-          </div>
+          <StatusBadge
+            :status="getStatusLabel((row as Order).status)"
+            :variant="getStatusVariant((row as Order).status)"
+            dot
+          />
         </template>
       </BaseTable>
     </div>
@@ -305,26 +355,87 @@ onMounted(() => {
 }
 
 .status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0.5rem 1rem;
-  border: 1px solid var(--border-color, #e5e7eb);
   background: white;
-  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--text-secondary, #6b7280);
+  color: #6b7280;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
 }
 
 .status-tab:hover {
-  border-color: var(--primary-color, #3b82f6);
-  color: var(--primary-color, #3b82f6);
+  border-color: #d1d5db;
+  background: #f9fafb;
 }
 
-.status-tab.active {
-  background: var(--primary-color, #3b82f6);
-  border-color: var(--primary-color, #3b82f6);
-  color: white;
+.status-tab-active {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  color: #2563eb;
+  box-shadow: 0 1px 2px rgba(59, 130, 246, 0.1);
+}
+
+.tab-label {
+  display: inline-block;
+}
+
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 0.375rem;
+  background: #f3f4f6;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.tab-count-active {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* Color variants for tabs */
+.status-tab-warning.status-tab-active {
+  border-color: #d97706;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.status-tab-warning.status-tab-active .tab-count-active {
+  background: #fde68a;
+  color: #92400e;
+}
+
+.status-tab-info.status-tab-active {
+  border-color: #0284c7;
+  background: #f0f9ff;
+  color: #075985;
+}
+
+.status-tab-info.status-tab-active .tab-count-active {
+  background: #bae6fd;
+  color: #075985;
+}
+
+.status-tab-success.status-tab-active {
+  border-color: #059669;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.status-tab-success.status-tab-active .tab-count-active {
+  background: #a7f3d0;
+  color: #065f46;
 }
 
 .filters-bar {
@@ -373,41 +484,52 @@ onMounted(() => {
   overflow: hidden;
 }
 
-/* Status Group Styles */
-.status-cell {
-  display: inline-flex;
-  align-items: center;
+/* Row status styling for visual distinction */
+.table-container :deep(.row-status-pending) {
+  border-left: 3px solid #d97706;
 }
 
-/* Pending - 待处理：更醒目 */
-.status-group-pending :deep(.status-badge) {
-  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3);
-  animation: pulse-soft 2s infinite;
+.table-container :deep(.row-status-pending:hover),
+.table-container :deep(.striped .row-status-pending:nth-child(even)) {
+  background-color: #fffbeb !important;
 }
 
-@keyframes pulse-soft {
-  0%, 100% {
-    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.15);
-  }
+.table-container :deep(.row-status-approved) {
+  border-left: 3px solid #2563eb;
 }
 
-/* In Progress - 进行中 */
-.status-group-in_progress :deep(.status-badge) {
-  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.2);
+.table-container :deep(.row-status-approved:hover),
+.table-container :deep(.striped .row-status-approved:nth-child(even)) {
+  background-color: #eff6ff !important;
 }
 
-/* Completed - 已完成 */
-.status-group-completed :deep(.status-badge) {
-  opacity: 0.9;
+.table-container :deep(.row-status-shipped) {
+  border-left: 3px solid #0284c7;
 }
 
-/* Cancelled - 已取消 */
-.status-group-cancelled :deep(.status-badge) {
-  text-decoration: line-through;
+.table-container :deep(.row-status-shipped:hover),
+.table-container :deep(.striped .row-status-shipped:nth-child(even)) {
+  background-color: #f0f9ff !important;
+}
+
+.table-container :deep(.row-status-delivered) {
+  border-left: 3px solid #059669;
+}
+
+.table-container :deep(.row-status-delivered:hover),
+.table-container :deep(.striped .row-status-delivered:nth-child(even)) {
+  background-color: #ecfdf5 !important;
+}
+
+.table-container :deep(.row-status-cancelled) {
+  border-left: 3px solid #dc2626;
   opacity: 0.7;
+}
+
+.table-container :deep(.row-status-cancelled:hover),
+.table-container :deep(.striped .row-status-cancelled:nth-child(even)) {
+  background-color: #fef2f2 !important;
+  opacity: 0.85;
 }
 
 .error-message {

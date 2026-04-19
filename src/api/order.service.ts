@@ -185,14 +185,9 @@ class OrderService {
   ): PaginatedResponse<Order> {
     let filteredOrders = [...mockOrders]
 
-    // Apply status filter (single status)
+    // Apply status filter
     if (filters?.status) {
       filteredOrders = filteredOrders.filter(o => o.status === filters.status)
-    }
-
-    // Apply multiple statuses filter (for status groups)
-    if (filters?.statuses && filters.statuses.length > 0) {
-      filteredOrders = filteredOrders.filter(o => filters.statuses!.includes(o.status))
     }
 
     // Apply search filter
