@@ -14,15 +14,47 @@ export enum OrderStatus {
 }
 
 /**
+ * Order Status Groups
+ * Used for grouping statuses in UI filters
+ */
+export enum OrderStatusGroup {
+  All = 'ALL',
+  Pending = 'PENDING_GROUP',
+  InProgress = 'IN_PROGRESS',
+  Completed = 'COMPLETED'
+}
+
+/**
+ * Status group mappings
+ * Defines which statuses belong to which groups
+ */
+export const StatusGroupMappings: Record<OrderStatusGroup, OrderStatus[]> = {
+  [OrderStatusGroup.All]: [],
+  [OrderStatusGroup.Pending]: [OrderStatus.Pending],
+  [OrderStatusGroup.InProgress]: [OrderStatus.Approved, OrderStatus.Shipped],
+  [OrderStatusGroup.Completed]: [OrderStatus.Delivered, OrderStatus.Cancelled]
+}
+
+/**
  * UI mapping for order statuses
  * Provides label and color information for rendering status badges
  */
-export const OrderStatusMap: Record<OrderStatus, { label: string; color: string }> = {
-  [OrderStatus.Pending]: { label: 'Pending', color: 'warning' },
-  [OrderStatus.Approved]: { label: 'Approved', color: 'primary' },
-  [OrderStatus.Shipped]: { label: 'Shipped', color: 'info' },
-  [OrderStatus.Delivered]: { label: 'Delivered', color: 'success' },
-  [OrderStatus.Cancelled]: { label: 'Cancelled', color: 'danger' }
+export const OrderStatusMap: Record<OrderStatus, { label: string; color: string; group: OrderStatusGroup }> = {
+  [OrderStatus.Pending]: { label: 'Pending', color: 'warning', group: OrderStatusGroup.Pending },
+  [OrderStatus.Approved]: { label: 'Approved', color: 'primary', group: OrderStatusGroup.InProgress },
+  [OrderStatus.Shipped]: { label: 'Shipped', color: 'info', group: OrderStatusGroup.InProgress },
+  [OrderStatus.Delivered]: { label: 'Delivered', color: 'success', group: OrderStatusGroup.Completed },
+  [OrderStatus.Cancelled]: { label: 'Cancelled', color: 'danger', group: OrderStatusGroup.Completed }
+}
+
+/**
+ * UI mapping for status groups
+ */
+export const OrderStatusGroupMap: Record<OrderStatusGroup, { label: string; color: string }> = {
+  [OrderStatusGroup.All]: { label: 'All Orders', color: 'secondary' },
+  [OrderStatusGroup.Pending]: { label: 'To Do', color: 'warning' },
+  [OrderStatusGroup.InProgress]: { label: 'In Progress', color: 'info' },
+  [OrderStatusGroup.Completed]: { label: 'Completed', color: 'success' }
 }
 
 /**
@@ -73,38 +105,4 @@ export function getStatusSelectOptions(): { value: OrderStatus; label: string }[
     value: status,
     label: OrderStatusMap[status].label
   }))
-}
-
-/**
- * Status groups for quick filtering
- */
-export enum StatusGroup {
-  All = 'ALL',
-  Pending = 'PENDING_GROUP',
-  InProgress = 'IN_PROGRESS_GROUP',
-  Completed = 'COMPLETED_GROUP',
-  Cancelled = 'CANCELLED_GROUP'
-}
-
-/**
- * Map status groups to their corresponding statuses
- */
-export const StatusGroupMap: Record<StatusGroup, { label: string; statuses: OrderStatus[] }> = {
-  [StatusGroup.All]: { label: '全部', statuses: [] },
-  [StatusGroup.Pending]: { label: '待处理', statuses: [OrderStatus.Pending] },
-  [StatusGroup.InProgress]: { label: '进行中', statuses: [OrderStatus.Approved, OrderStatus.Shipped] },
-  [StatusGroup.Completed]: { label: '已完成', statuses: [OrderStatus.Delivered] },
-  [StatusGroup.Cancelled]: { label: '已取消', statuses: [OrderStatus.Cancelled] }
-}
-
-/**
- * Get status group for a given status
- */
-export function getStatusGroup(status: OrderStatus): StatusGroup {
-  for (const [group, { statuses }] of Object.entries(StatusGroupMap)) {
-    if (statuses.includes(status)) {
-      return group as StatusGroup
-    }
-  }
-  return StatusGroup.All
 }

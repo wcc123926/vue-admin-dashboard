@@ -12,6 +12,8 @@ const messages = {
       search: 'Search',
       filter: 'Filter',
       clearFilters: 'Clear Filters',
+      refresh: 'Refresh',
+      filtered: 'filtered',
       showing: 'Showing',
       of: 'of',
       viewAll: 'View All',

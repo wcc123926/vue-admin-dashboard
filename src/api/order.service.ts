@@ -150,6 +150,27 @@ class OrderService {
   private useMock = true // Toggle for API vs mock data
 
   /**
+   * Get status counts for all orders (not filtered)
+   */
+  async getStatusCounts(): Promise<Record<OrderStatus, number>> {
+    if (this.useMock) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+      const counts: Record<OrderStatus, number> = {
+        [OrderStatus.Pending]: 0,
+        [OrderStatus.Approved]: 0,
+        [OrderStatus.Shipped]: 0,
+        [OrderStatus.Delivered]: 0,
+        [OrderStatus.Cancelled]: 0
+      }
+      mockOrders.forEach(order => {
+        counts[order.status]++
+      })
+      return counts
+    }
+    return httpClient.get<Record<OrderStatus, number>>('/orders/status-counts')
+  }
+
+  /**
    * Get paginated list of orders with filtering and sorting
    */
   async getOrders(
@@ -185,14 +206,14 @@ class OrderService {
   ): PaginatedResponse<Order> {
     let filteredOrders = [...mockOrders]
 
-    // Apply status filter (single status)
+    // Apply status filter (supports single status or array of statuses)
     if (filters?.status) {
-      filteredOrders = filteredOrders.filter(o => o.status === filters.status)
-    }
-
-    // Apply multiple statuses filter (for status groups)
-    if (filters?.statuses && filters.statuses.length > 0) {
-      filteredOrders = filteredOrders.filter(o => filters.statuses!.includes(o.status))
+      const statusFilter = filters.status
+      if (Array.isArray(statusFilter)) {
+        filteredOrders = filteredOrders.filter(o => statusFilter.includes(o.status))
+      } else {
+        filteredOrders = filteredOrders.filter(o => o.status === statusFilter)
+      }
     }
 
     // Apply search filter

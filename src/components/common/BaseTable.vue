@@ -19,6 +19,7 @@ interface Props {
   selectedIds?: string[]
   sortable?: boolean
   currentSort?: SortState
+  rowClass?: (row: T, index: number) => string | string[] | Record<string, boolean>
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -120,6 +121,30 @@ function getSortIcon(column: TableColumn<T>): string {
   if (props.currentSort.field !== String(column.key)) return 'sortable'
   return props.currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc'
 }
+
+/**
+ * Get row class names
+ */
+function getRowClasses(row: T, index: number): Record<string, boolean> {
+  const classes: Record<string, boolean> = {
+    selected: row.id && props.selectedIds.includes(row.id)
+  }
+  
+  if (props.rowClass) {
+    const rowClassResult = props.rowClass(row, index)
+    if (typeof rowClassResult === 'string') {
+      classes[rowClassResult] = true
+    } else if (Array.isArray(rowClassResult)) {
+      rowClassResult.forEach(cls => {
+        if (cls) classes[cls] = true
+      })
+    } else if (typeof rowClassResult === 'object') {
+      Object.assign(classes, rowClassResult)
+    }
+  }
+  
+  return classes
+}
 </script>
 
 <template>
@@ -182,7 +207,7 @@ function getSortIcon(column: TableColumn<T>): string {
             <tr
               v-for="(row, index) in data"
               :key="row.id || index"
-              :class="{ selected: row.id && selectedIds.includes(row.id) }"
+              :class="getRowClasses(row, index)"
               @click="handleRowClick(row)"
             >
               <td v-if="selectable" class="checkbox-cell" @click.stop>

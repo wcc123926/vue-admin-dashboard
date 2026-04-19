@@ -11,6 +11,7 @@ export const useOrderStore = defineStore('order', () => {
   const orders = ref<Order[]>([])
   const currentOrder = ref<Order | null>(null)
   const stats = ref<OrderStats | null>(null)
+  const statusCounts = ref<Record<OrderStatus, number> | null>(null)
   
   const pagination = ref({
     page: 1,
@@ -73,6 +74,23 @@ export const useOrderStore = defineStore('order', () => {
   // Actions
   // ============================================
   
+  /**
+   * Fetch status counts for all orders
+   */
+  async function fetchStatusCounts(): Promise<void> {
+    try {
+      statusCounts.value = await orderService.getStatusCounts()
+    } catch (err) {
+      console.error('Failed to fetch status counts:', err)
+      statusCounts.value = {
+        [OrderStatus.Pending]: 0,
+        [OrderStatus.Approved]: 0,
+        [OrderStatus.Shipped]: 0,
+        [OrderStatus.Delivered]: 0,
+        [OrderStatus.Cancelled]: 0
+      }
+    }
+  }
   /**
    * Fetch orders with current filters, sorting, and pagination
    */
@@ -267,6 +285,7 @@ export const useOrderStore = defineStore('order', () => {
     orders,
     currentOrder,
     stats,
+    statusCounts,
     pagination,
     filters,
     sorting,
@@ -282,6 +301,7 @@ export const useOrderStore = defineStore('order', () => {
     fetchOrders,
     fetchOrderById,
     fetchStats,
+    fetchStatusCounts,
     updateStatus,
     deleteOrder,
     setSorting,
